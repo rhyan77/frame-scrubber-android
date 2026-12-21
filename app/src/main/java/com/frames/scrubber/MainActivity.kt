@@ -103,9 +103,10 @@ class MainActivity : Activity() {
     go(0); buildFilm(ar)
   }
 
-  private fun go(i: Int) {
+  private fun go(i: Int, exact: Boolean = true) {
     if (!ready) return
     cur = i.coerceIn(0, total - 1)
+    p.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
     p.seekTo(((cur + .5f) * 1000f / fps).toLong())
     val t = (cur + .5f) / fps
     info.text = "Image ${cur + 1} / $total  ·  ${(t / 60).toInt()}:${"%06.3f".format(t % 60)}  ·  $fps i/s"
@@ -156,6 +157,7 @@ class MainActivity : Activity() {
     var thumbs: Array<Bitmap?> = emptyArray()
     private val pt = Paint(); private val ph = Paint().apply { color = 0xFFFFD60A.toInt() }
     private var x0 = 0f; private var f0 = 0f
+    private val settle = Runnable { go(cur) }
     override fun onDraw(c: Canvas) {
       c.drawColor(0xFF222222.toInt())
       val n = thumbs.size; val sw = width / n.coerceAtLeast(1).toFloat()
@@ -165,9 +167,10 @@ class MainActivity : Activity() {
     override fun onTouchEvent(e: MotionEvent): Boolean {
       when (e.actionMasked) {
         MotionEvent.ACTION_DOWN -> { x0 = e.x; f0 = cur.toFloat(); parent.requestDisallowInterceptTouchEvent(true) }
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { removeCallbacks(settle); go(cur) }
         MotionEvent.ACTION_MOVE -> {
           val k = if (modes[mode] == 0f) .1f else total / width.toFloat() * modes[mode]
-          go((f0 + (e.x - x0) * k).roundToInt())
+          go((f0 + (e.x - x0) * k).roundToInt(), false); removeCallbacks(settle); postDelayed(settle, 150)
         }
       }
       return true
