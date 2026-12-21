@@ -43,7 +43,10 @@ class MainActivity : Activity() {
     p = ExoPlayer.Builder(this).build().also {
       it.setSeekParameters(SeekParameters.EXACT); it.playWhenReady = false; pv.player = it
       it.addListener(object : Player.Listener {
-        override fun onPlaybackStateChanged(st: Int) { if (st == Player.STATE_READY && !ready) onReady() }
+        override fun onPlaybackStateChanged(st: Int) {
+          if (st == Player.STATE_READY && !ready) onReady()
+          if (st == Player.STATE_READY || st == Player.STATE_ENDED) flush()
+        }
       })
     }
     info = TextView(this).apply { setTextColor(Color.WHITE); textSize = 12f }
@@ -103,13 +106,19 @@ class MainActivity : Activity() {
     go(0); buildFilm(ar)
   }
 
+  // Une seule recherche à la fois : on n'envoie la suivante que quand l'image précédente est affichée
+  private var pending = -1L
+  private fun flush() {
+    val st = p.playbackState
+    if (pending >= 0 && (st == Player.STATE_READY || st == Player.STATE_ENDED)) { val t = pending; pending = -1; p.seekTo(t) }
+  }
   private fun go(i: Int, exact: Boolean = true) {
     if (!ready) return
     cur = i.coerceIn(0, total - 1)
-    p.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
-    p.seekTo(((cur + .5f) * 1000f / fps).toLong())
+    pending = ((cur + .5f) * 1000f / fps).toLong()
+    flush()
     val t = (cur + .5f) / fps
-    info.text = "Image ${cur + 1} / $total  ·  ${(t / 60).toInt()}:${"%06.3f".format(t % 60)}  ·  $fps i/s"
+    info.text = "v3 · Image ${cur + 1} / $total  ·  ${(t / 60).toInt()}:${"%06.3f".format(t % 60)}  ·  $fps i/s"
     scrub.invalidate()
   }
 
