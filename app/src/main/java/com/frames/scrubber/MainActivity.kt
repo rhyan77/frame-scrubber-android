@@ -118,7 +118,7 @@ class MainActivity : Activity() {
     pending = ((cur + .5f) * 1000f / fps).toLong()
     flush()
     val t = (cur + .5f) / fps
-    info.text = "v3 · Image ${cur + 1} / $total  ·  ${(t / 60).toInt()}:${"%06.3f".format(t % 60)}  ·  $fps i/s"
+    info.text = "v4 · Image ${cur + 1} / $total  ·  ${(t / 60).toInt()}:${"%06.3f".format(t % 60)}  ·  $fps i/s"
     scrub.invalidate()
   }
 
@@ -126,16 +126,17 @@ class MainActivity : Activity() {
     val u = uri ?: return; val h = scrub.height.coerceAtLeast(dp(56)); val w = scrub.width.coerceAtLeast(dp(300))
     val tw = (h * ar).toInt().coerceAtLeast(1); val n = ceil(w / tw.toFloat()).toInt().coerceAtLeast(1)
     val arr = arrayOfNulls<Bitmap>(n); scrub.thumbs = arr
+    val dur = p.duration * 1000 // lu ici, sur le thread principal (ExoPlayer l'exige)
     io.execute {
+      val r = MediaMetadataRetriever()
       try {
-        val r = MediaMetadataRetriever(); r.setDataSource(this, u)
+        r.setDataSource(this, u)
         for (i in 0 until n) {
           if (uri != u) break
-          arr[i] = r.getScaledFrameAtTime(((i + .5) / n * p.duration * 1000).toLong(), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, tw, h)
+          try { arr[i] = r.getScaledFrameAtTime(((i + .5) / n * dur).toLong(), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, tw, h) } catch (e: Exception) {}
           scrub.postInvalidate()
         }
-        r.release()
-      } catch (e: Exception) {}
+      } catch (e: Exception) {} finally { r.release() }
     }
   }
 
